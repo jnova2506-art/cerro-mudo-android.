@@ -1,0 +1,8 @@
+{
+  "appId": "com.cerromudo.game",
+  "appName": "Cerro Mudo",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
