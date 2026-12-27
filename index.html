@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Cerro Mudo</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#05090b;color:#fff;font-family:Arial}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;text-shadow:0 2px 4px #000;font-weight:bold}
+#msg{position:fixed;top:48px;left:0;right:0;text-align:center;color:#d7e4d8;text-shadow:0 2px 5px #000}
+#stick{position:fixed;left:24px;bottom:30px;width:120px;height:120px;border:2px solid #ffffff66;border-radius:50%;background:#ffffff18;touch-action:none}
+#nub{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#ffffff88}
+#buttons{position:fixed;right:20px;bottom:25px;display:flex;flex-direction:column;gap:10px}
+button{border:1px solid #ffffff88;border-radius:12px;background:#182522dd;color:white;padding:15px 19px;font-weight:bold;font-size:14px}
+#hint{position:fixed;bottom:8px;left:0;right:0;text-align:center;font-size:11px;color:#c8d0ca}
+</style>
+</head>
+<body><div id="game"></div>
+<div id="hud"><span> CERRO MUDO</span><span id="health">SALUD 100</span><span id="ammo">MUNICIÓN 12</span></div>
+<div id="msg">Encuentra la estación abandonada.</div>
+<div id="stick"><div id="nub"></div></div>
+<div id="buttons"><button id="fire">DISPARAR</button><button id="reload">RECARGAR</button><button id="run">CORRER</button></div>
+<div id="hint">Explora el bosque. Mantente alerta.</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{
+const root=document.getElementById('game'),scene=new THREE.Scene();scene.background=new THREE.Color(0x071013);scene.fog=new THREE.FogExp2(0x071013,.035);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,180);const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x9baeb0,0x10150e,1.5));const moon=new THREE.DirectionalLight(0x9db3c1,1.5);moon.position.set(-8,15,5);scene.add(moon);
+const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),mat(0x172019));ground.rotation.x=-Math.PI/2;ground.position.y=-.15;scene.add(ground);
+const path=new THREE.Mesh(new THREE.PlaneGeometry(7,150),mat(0x292820));path.rotation.x=-Math.PI/2;path.position.set(0,-.12,-35);scene.add(path);
+function tree(x,z,s){let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.28*s,3*s,7),mat(0x30251c));trunk.position.set(x,1.5*s,z);scene.add(trunk);let crown=new THREE.Mesh(new THREE.ConeGeometry(1.35*s,4*s,7),mat(0x14251b));crown.position.set(x,4*s,z);scene.add(crown)}
+for(let i=0;i<150;i++){let z=10-Math.random()*115,x=(Math.random()<.5?-1:1)*(5+Math.random()*30);tree(x,z,.7+Math.random()*.9)}
+for(let i=0;i<30;i++){let rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.3+Math.random()*.7),mat(0x343a35));rock.position.set((Math.random()-.5)*18,.1,-Math.random()*95);rock.scale.y=.5;scene.add(rock)}
+// abandoned station
+const building=new THREE.Group();let wall=new THREE.Mesh(new THREE.BoxGeometry(9,4,5),mat(0x343a35));wall.position.y=2;building.add(wall);let roof=new THREE.Mesh(new THREE.ConeGeometry(7,2,4),mat(0x171b1b));roof.rotation.y=Math.PI/4;roof.position.y=5;building.add(roof);building.position.set(0,0,-82);scene.add(building);
+const player=new THREE.Group();let body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.9,4,8),mat(0x34433d));body.position.y=1;player.add(body);let head=new THREE.Mesh(new THREE.SphereGeometry(.27,12,10),mat(0xb0a18a));head.position.y=1.72;player.add(head);scene.add(player);player.position.set(0,0,5);
+let enemies=[];for(let i=0;i<5;i++){let g=new THREE.Group();let b=new THREE.Mesh(new THREE.CapsuleGeometry(.4,.9,4,7),mat(0x493b36));b.position.y=1;g.add(b);let h=new THREE.Mesh(new THREE.SphereGeometry(.25,10,8),mat(0x8b6255));h.position.y=1.7;g.add(h);g.position.set((Math.random()-.5)*9,0,-12-i*13);scene.add(g);enemies.push({g,hp:2})}
+let hp=100,ammo=12,reloading=false,joy={x:0,y:0},running=false;const el=id=>document.getElementById(id);
+function hud(){el('health').textContent='SALUD '+hp;el('ammo').textContent='MUNICIÓN '+ammo}
+const stick=el('stick'),nub=el('nub');let active=false;
+stick.addEventListener('pointerdown',e=>{active=true;stick.setPointerCapture(e.pointerId);moveJoy(e)});
+stick.addEventListener('pointermove',e=>{if(active)moveJoy(e)});stick.addEventListener('pointerup',()=>{active=false;joy={x:0,y:0};nub.style.transform='translate(0,0)'});
+function moveJoy(e){let r=stick.getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2),d=Math.hypot(x,y),m=Math.min(38,d);joy={x:d?x/d*m/38:0,y:d?y/d*m/38:0};nub.style.transform=`translate(${joy.x*38}px,${joy.y*38}px)`}
+el('run').onpointerdown=()=>running=true;el('run').onpointerup=()=>running=false;
+el('reload').onclick=()=>{if(!reloading&&ammo<12){reloading=true;el('msg').textContent='Recargando...';setTimeout(()=>{ammo=12;reloading=false;hud();el('msg').textContent='No estás solo en el bosque.'},1100)}};
+el('fire').onclick=()=>{if(ammo<=0||reloading)return;ammo--;let target=enemies.filter(e=>e.hp>0).sort((a,b)=>a.g.position.distanceTo(player.position)-b.g.position.distanceTo(player.position))[0];if(target&&target.g.position.distanceTo(player.position)<23){target.hp--;if(target.hp<=0){scene.remove(target.g);el('msg').textContent='Amenaza neutralizada.'}}hud()};
+let last=performance.now();function loop(t){requestAnimationFrame(loop);let dt=Math.min((t-last)/1000,.04);last=t;let speed=running?6:3.2;player.position.x+=joy.x*speed*dt;player.position.z+=joy.y*speed*dt;player.position.x=THREE.MathUtils.clamp(player.position.x,-8,8);player.position.z=THREE.MathUtils.clamp(player.position.z,-88,8);
+for(const e of enemies){if(e.hp<=0)continue;let dx=player.position.x-e.g.position.x,dz=player.position.z-e.g.position.z,d=Math.hypot(dx,dz);if(d<18){e.g.position.x+=dx/d*.7*dt;e.g.position.z+=dz/d*.7*dt;if(d<1.5){hp=Math.max(0,hp-10*dt);hud()}}}
+let desired=new THREE.Vector3(player.position.x+3,3.1,player.position.z+6);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,1.3,player.position.z-3);
+renderer.render(scene,camera);if(player.position.z<-77)el('msg').textContent='Has llegado a la estación. Pero algo se mueve dentro.'}
+requestAnimationFrame(loop);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});hud();
+})();
+</script></body></html>
